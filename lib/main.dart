@@ -13,7 +13,7 @@ class WaGratisApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'WA Gratis',
+        title: 'Meja Respon',
         theme: ThemeData.dark().copyWith(
           scaffoldBackgroundColor: const Color(0xFF0B141A),
           colorScheme: const ColorScheme.dark(primary: Color(0xFF25D366)),
@@ -118,7 +118,7 @@ class _HomePageState extends State<HomePage> {
   @override Widget build(BuildContext context) {
     final pages = [responderPage(), autoSendPage(), logPage()];
     return Scaffold(
-      appBar: AppBar(title: const Text('WA Auto Responder & Auto Send'), backgroundColor: const Color(0xFF1F2C34)),
+      appBar: AppBar(title: const Text('Meja Respon'), backgroundColor: const Color(0xFF1F2C34)),
       body: pages[tab],
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i),
@@ -141,7 +141,11 @@ class _HomePageState extends State<HomePage> {
         ElevatedButton.icon(
           icon: const Icon(Icons.notifications_active),
           label: const Text('Aktifkan Izin Baca Notifikasi (wajib 1x)'),
-          onPressed: () => channel.invokeMethod('openNotifSettings'),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+          onPressed: () async {
+            try { await channel.invokeMethod('openNotifSettings'); }
+            catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membuka pengaturan: $e'))); }
+          },
         ),
 
         Card(child: Column(children: [
