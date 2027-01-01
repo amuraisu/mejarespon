@@ -1,4 +1,3 @@
-
 package com.mejadigital.wagratis
 
 import android.app.Notification
@@ -15,19 +14,29 @@ class WaNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName != "com.whatsapp" && sbn.packageName != "com.whatsapp.w4b") return
+
+        // ANTI DOUBLE: abaikan notifikasi ringkasan grup WA
+        // Ini yang judulnya "Anda" dan bikin balasan terkirim 2x
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+
         val prefs = getSharedPreferences("wa_gratis", MODE_PRIVATE)
         if (!prefs.getBoolean("on", true)) return
 
         val extras = sbn.notification.extras
         val title = extras.getString(Notification.EXTRA_TITLE) ?: return
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return
+
+        // ANTI DOUBLE: judul ringkasan WA bahasa Indonesia / Inggris
+        if (title.trim() == "Anda" || title.trim() == "You") return
         if (text.contains("pesan baru") || title.contains("WhatsApp")) return
-        // Abaikan grup (judul grup biasanya ada format "Nama Grup: Pengirim" di teks)
-        // Nama pengirim = judul notifikasi untuk chat pribadi
+
         val nama = title.trim()
 
+        // ANTI DOUBLE: pengirim + isi pesan yang sama dalam 15 detik hanya dibalas sekali
         val now = System.currentTimeMillis()
-        if (now - (lastReply[title] ?: 0) < 3000) return
+        val kunci = "$title|$text"
+        if (now - (lastReply[kunci] ?: 0) < 15000) return
+        lastReply[kunci] = now
 
         fun isiVariabel(s: String): String {
             val jam = SimpleDateFormat("HH:mm", Locale("id")).format(Date())
@@ -44,7 +53,7 @@ class WaNotificationListener : NotificationListenerService() {
             val buka = prefs.getInt("jam_buka", 9 * 60)
             val tutup = prefs.getInt("jam_tutup", 21 * 60)
             val diDalam = if (buka <= tutup) menitSekarang in buka until tutup
-                          else menitSekarang >= buka || menitSekarang < tutup // lewat tengah malam
+                          else menitSekarang >= buka || menitSekarang < tutup
             if (!diDalam) {
                 reply = prefs.getString("pesan_tutup",
                     "Halo {nama}, terima kasih sudah chat. Saat ini kami tutup, buka lagi jam {jam_buka}. Pesan kakak kami balas saat buka ya.")
@@ -52,7 +61,7 @@ class WaNotificationListener : NotificationListenerService() {
             }
         }
 
-        // 2) SAPAAN KONTAK BARU (nomor/nama yang belum pernah chat)
+        // 2) SAPAAN KONTAK BARU
         if (reply == null && prefs.getBoolean("sapa_aktif", true)) {
             val sudah = prefs.getStringSet("sudah_disapa", emptySet()) ?: emptySet()
             if (!sudah.contains(title)) {
@@ -72,7 +81,7 @@ class WaNotificationListener : NotificationListenerService() {
                     if (lower.contains(o.getString("k"))) {
                         reply = o.getString("r")
                         val gambar = o.optString("g", "")
-                        if (gambar.isNotBlank()) reply = reply + "\n" + gambar // WA menampilkan preview gambar dari link
+                        if (gambar.isNotBlank()) reply = reply + "\n" + gambar
                         break
                     }
                 }
@@ -89,7 +98,7 @@ class WaNotificationListener : NotificationListenerService() {
                 val intent = Intent(); val bundle = Bundle()
                 bundle.putCharSequence(input.resultKey, reply)
                 RemoteInput.addResultsToIntent(arrayOf(input), intent, bundle)
-                try { action.actionIntent.send(this, 0, intent); lastReply[title] = now } catch (_: Exception) {}
+                try { action.actionIntent.send(this, 0, intent) } catch (_: Exception) {}
                 return
             }
         }
